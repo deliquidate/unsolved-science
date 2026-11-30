@@ -305,7 +305,7 @@ def _print_result(res: "sl.Result") -> None:
     for h in res.human_review:
         print(f"   ~ needs human review: {h}")
     if res.verifier_report:
-        keys = ("record_status", "rank", "best_known_rank_Q", "code_parameters", "distance_status", "mean_wis", "suspected_overfit")
+        keys = ("record_status", "rank", "best_known_rank_Q", "best_known_rank_Z", "coefficient_ring", "ring_record_status", "q_record_status", "code_parameters", "distance_status", "mean_wis", "suspected_overfit")
         brief = {k: res.verifier_report[k] for k in keys if k in res.verifier_report}
         print(f"   verifier: {json.dumps(brief, ensure_ascii=False)}")
 

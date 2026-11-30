@@ -8,12 +8,25 @@ tensor decomposition (U, V, W) of rank R computes the product of an (M x K) matr
     sum_r U[r][a][b] * V[r][c][d] * W[r][e][f] == [a == e] * [b == c] * [d == f]
 Entries may be integers, decimals or rational strings such as "1/2".
 
-It then compares R with the best rank known over Q for that shape and reports a
-record_status:
-    new_record          R is strictly below the best known rank (a real breakthrough claim)
-    matches_best_known  R equals the best known rank (valid, not new)
+It then classifies the coefficients by ring and compares R with the best rank
+known for that ring:
+    coefficient_ring  "Z" if every coefficient is an integer (valid over every
+                      commutative ring), else "Q" with the denominators and the
+                      primes that must be invertible reported
+    ring_record_status  comparison against BEST_KNOWN_RANK_Z (integer-coefficient
+                      records); "not_ring_valid" when the coefficients are not integers
+    q_record_status     comparison against BEST_KNOWN_RANK_Q (rational records)
+    record_status       the governing status: the ring comparison. A "solution"
+                      claim must beat the best known INTEGER-coefficient rank, so a
+                      Q-only scheme can never be a "new_record" here, even if it
+                      beats the Q table (that is reported separately as
+                      q_record_status, for milestone claims under the Q clause).
+    new_record          R is strictly below the best known rank for the ring
+    matches_best_known  R equals the best known rank for the ring
     baseline_valid      valid decomposition, but R is above the best known rank
     no_benchmark_on_file valid, but no best-known value is recorded for this shape
+    not_ring_valid      the coefficients are not integers, so this is not a
+                      ring record at all (identity may still be verified over Q)
 Exit code 0 means the identity holds exactly; the record status is informational and
 is enforced by scripts/verify_submissions.py for "solution" claims.
 
@@ -30,12 +43,31 @@ from typing import Any
 
 # Best known upper bounds on the rank over Q (snapshot, Nov 2026; Sedoglavic FMM catalogue).
 # (2,2,2)=7 is proven optimal; the others are upper bounds, not proven ranks.
+# NOTE (spec fix 2026-11-30): the 6x6 = 153 scheme is Moosbauer-Poole's, not the
+# catalogue's own (the catalogue aggregates it); the 4x4 = 48 rational form needs 1/2
+# and AlphaEvolve found rank 48 first, over C (Novikov et al. 2025).
 BEST_KNOWN_RANK_Q: dict[tuple[int, int, int], dict[str, Any]] = {
     (2, 2, 2): {"rank": 7, "source": "Strassen 1969 (optimal: Winograd 1971)"},
     (3, 3, 3): {"rank": 23, "source": "Laderman 1976"},
-    (4, 4, 4): {"rank": 48, "source": "Dumas-Pernet-Sedoglavic 2025 (rational form of the AlphaEvolve scheme)"},
+    (4, 4, 4): {"rank": 48, "source": "Dumas-Pernet-Sedoglavic 2025 (rational form of the AlphaEvolve scheme; AlphaEvolve found rank 48 first, over C, Novikov et al. 2025; rational form needs 1/2)"},
     (5, 5, 5): {"rank": 93, "source": "Moosbauer-Poole 2025, arXiv:2502.04514"},
-    (6, 6, 6): {"rank": 153, "source": "Sedoglavic FMM catalogue (fmm.univ-lille.fr)"},
+    (6, 6, 6): {"rank": 153, "source": "Moosbauer-Poole 2025, arXiv:2502.04514"},
+}
+
+# Best known upper bounds on the rank over Z, i.e. with INTEGER coefficients
+# (valid over every commutative ring). The 4x4 = 49 entry is two Strassen recursions;
+# the 5x5 = 93 and 6x6 = 153 schemes were lifted to integer coefficients by
+# Moosbauer-Poole (arXiv:2502.04514). The 3x3 = 23 Laderman scheme has coefficients
+# in {-1, 0, 1}. Characteristic 2 is NOT a separate entry here on purpose: 4x4
+# rank 47 is already known in characteristic 2 (Fawzi et al. 2022), so a "rings
+# where 2 is not invertible" table would be wrong as stated; the ring table is the
+# integer-coefficient table.
+BEST_KNOWN_RANK_Z: dict[tuple[int, int, int], dict[str, Any]] = {
+    (2, 2, 2): {"rank": 7, "source": "Strassen 1969 (optimal: Winograd 1971)"},
+    (3, 3, 3): {"rank": 23, "source": "Laderman 1976 (integer coefficients)"},
+    (4, 4, 4): {"rank": 49, "source": "Two Strassen recursions (integer coefficients)"},
+    (5, 5, 5): {"rank": 93, "source": "Moosbauer-Poole 2025, arXiv:2502.04514 (integer-liftable)"},
+    (6, 6, 6): {"rank": 153, "source": "Moosbauer-Poole 2025, arXiv:2502.04514 (integer-liftable)"},
 }
 MAX_DIM = 8
 MAX_RANK = 600
@@ -98,34 +130,74 @@ def verify_tensor_decomposition(payload: dict[str, Any]) -> tuple[bool, dict[str
 
     ok = mismatches == 0
     naive_rank = M * K * N
-    best = BEST_KNOWN_RANK_Q.get((M, K, N))
-    if not ok:
-        status = "invalid"
-    elif best is None:
-        status = "no_benchmark_on_file"
-    elif R < best["rank"]:
-        status = "new_record"
-    elif R == best["rank"]:
-        status = "matches_best_known"
-    else:
-        status = "baseline_valid"
+    best_q = BEST_KNOWN_RANK_Q.get((M, K, N))
+    best_z = BEST_KNOWN_RANK_Z.get((M, K, N))
+
+    # Coefficient-ring classification: integer coefficients iff every denominator is 1.
+    # (The identity itself is still checked exactly over Q: with integer coefficients
+    # that is equivalent to checking it over Z, since the target tensor has integer
+    # entries. No separate Z identity check is needed.)
+    denominators = sorted({f.denominator for mats in (Uf, Vf, Wf) for mat in mats for row in mat for f in row if f.denominator != 1})
+    coefficient_ring = "Z" if not denominators else "Q"
+    primes_requiring_inversion = sorted({p for d in denominators for p in _prime_factors(d)})
+
+    def _status(rank: int, best: dict[str, Any] | None) -> str:
+        if not ok:
+            return "invalid"
+        if best is None:
+            return "no_benchmark_on_file"
+        if rank < best["rank"]:
+            return "new_record"
+        if rank == best["rank"]:
+            return "matches_best_known"
+        return "baseline_valid"
+
+    q_status = _status(R, best_q)
+    ring_status = _status(R, best_z) if coefficient_ring == "Z" else "not_ring_valid"
+    # Governing status: the ring comparison. A Q-only scheme is never a "new_record"
+    # here, so a "solution" claim (full bounty) cannot be a resubmitted rational
+    # scheme; Q records are reported separately as q_record_status for milestone
+    # claims under the Q clause, which a maintainer confirms by hand.
+    status = ring_status
 
     report = {
         "problem_id": "CS-0001",
         "adapter": "exact_numeric_verifier",
-        "coefficient_field": "Q (exact rationals)",
+        "coefficient_field": "Z (exact integers; valid over every commutative ring)" if coefficient_ring == "Z" else "Q (exact rationals)",
+        "coefficient_ring": coefficient_ring,
+        "denominators": denominators,
+        "primes_requiring_inversion": primes_requiring_inversion,
         "dimensions": f"({M}x{K}) * ({K}x{N})",
         "rank": R,
         "naive_rank": naive_rank,
         "beats_naive": R < naive_rank,
-        "best_known_rank_Q": best["rank"] if best else None,
-        "best_known_source": best["source"] if best else None,
+        "best_known_rank_Q": best_q["rank"] if best_q else None,
+        "best_known_source": best_q["source"] if best_q else None,
+        "best_known_rank_Z": best_z["rank"] if best_z else None,
+        "best_known_source_Z": best_z["source"] if best_z else None,
+        "q_record_status": q_status,
+        "ring_record_status": ring_status,
         "record_status": status,
         "exact_identity_verified": ok,
         "mismatches": mismatches,
         "first_mismatch": first_mismatch,
     }
     return ok, report
+
+
+def _prime_factors(n: int) -> list[int]:
+    """Distinct prime factors of n > 1, by trial division (denominators are small)."""
+    factors: list[int] = []
+    d = 2
+    while d * d <= n:
+        if n % d == 0:
+            factors.append(d)
+            while n % d == 0:
+                n //= d
+        d += 1 if d == 2 else 2
+    if n > 1:
+        factors.append(n)
+    return factors
 
 
 def main() -> int:

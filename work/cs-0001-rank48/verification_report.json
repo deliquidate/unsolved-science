@@ -1,0 +1,24 @@
+{
+  "problem_id": "CS-0001",
+  "milestone_id": "CS-0001.M2",
+  "source_url": "https://fmm.univ-lille.fr/4x4x4_tensor.mpl.bz2",
+  "source_bz2_sha256": "5e6c6488e9982961d8d476dcc09972ce7de7a74a1deb0c913fbd309679ba2c49",
+  "triads_parsed": 48,
+  "tensor_equations_checked_exactly": 4096,
+  "tensor_mismatches": 0,
+  "random_integer_matrix_checks_passed": 12,
+  "floating_point_used": false,
+  "direct_unoptimized_circuit_counts": {
+    "bilinear_multiplications": 48,
+    "additions_forming_U": 400,
+    "additions_forming_V": 240,
+    "additions_accumulating_output": 320,
+    "additions_total_unoptimized": 960,
+    "U_nonzero_entries": 448,
+    "V_nonzero_entries": 288,
+    "W_nonzero_entries": 336
+  },
+  "payload_sha256": "842dfcc0ec6d9a7371e432fcda97bc6d213eab2c150613ef091a9d80d32a62e9",
+  "new_rank_record_claimed": false,
+  "characteristic_2_claimed": false
+}

@@ -26,17 +26,17 @@
   {
     "id": "CS-0001.M1",
     "parent_problem_id": "CS-0001",
-    "title": "Improve exact commutative-ring rank for 4x4 matrix multiplication below 49 (or 5x5 below 96)",
+    "title": "Improve exact integer-coefficient rank for 4x4 below 49 or 5x5 below 93 (verifier table is authoritative; Q-only schemes do not qualify)",
     "status": "open",
-    "credit_share_pct": 60,
+    "credit_share_pct": 50,
     "verifier": "verifiers/cs-0001-matmul-rank/verify.py"
   },
   {
     "id": "CS-0001.M2",
     "parent_problem_id": "CS-0001",
-    "title": "Verify exact rational identity with zero floating-point error and publish minimal-operation circuit",
+    "title": "Verify exact identity with zero floating-point error and publish minimal-operation circuit",
     "status": "open",
-    "credit_share_pct": 40,
+    "credit_share_pct": 30,
     "verifier": "verifiers/cs-0001-matmul-rank/verify.py"
   },
   {
@@ -70,5 +70,13 @@
     "status": "open",
     "credit_share_pct": 75,
     "verifier": "protocol_peer_review"
+  },
+  {
+    "id": "CS-0001.M3",
+    "parent_problem_id": "CS-0001",
+    "title": "Improve the exact integer-coefficient rank record for 6x6 matrix multiplication below 153 (verifier table is authoritative)",
+    "status": "open",
+    "credit_share_pct": 20,
+    "verifier": "verifiers/cs-0001-matmul-rank/verify.py"
   }
 ]

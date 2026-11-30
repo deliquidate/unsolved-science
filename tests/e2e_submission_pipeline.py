@@ -223,9 +223,13 @@ def main() -> int:
         spec = importlib.util.spec_from_file_location("cs", real)
         cs = importlib.util.module_from_spec(spec); spec.loader.exec_module(cs)
         cs.BEST_KNOWN_RANK_Q[(2, 2, 2)] = {"rank": 8, "source": "test"}
+        cs.BEST_KNOWN_RANK_Z[(2, 2, 2)] = {"rank": 8, "source": "test"}
         check(cs.verify_tensor_decomposition(strassen)[1]["record_status"] == "new_record", "CS-0001 reports new_record when rank beats the table")
+        check(cs.verify_tensor_decomposition(strassen)[1]["q_record_status"] == "new_record", "CS-0001 reports q new_record when rank beats the Q table")
         cs.BEST_KNOWN_RANK_Q[(2, 2, 2)] = {"rank": 6, "source": "test"}
+        cs.BEST_KNOWN_RANK_Z[(2, 2, 2)] = {"rank": 6, "source": "test"}
         check(cs.verify_tensor_decomposition(strassen)[1]["record_status"] == "baseline_valid", "CS-0001 reports baseline_valid when above best known")
+        check(cs.verify_tensor_decomposition(strassen)[1]["q_record_status"] == "baseline_valid", "CS-0001 reports q baseline_valid when above the Q table")
     finally:
         cleanup(before_files, before_dirs)
         run("scripts/build_community.py")

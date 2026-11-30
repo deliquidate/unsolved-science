@@ -181,7 +181,7 @@ def main() -> int:
             print(f"   ~ needs human review: {h}")
         if r.verifier_report:
             rep = r.verifier_report
-            keys = ("record_status", "rank", "best_known_rank_Q", "code_parameters", "distance_status", "mean_wis", "benchmark_mode")
+            keys = ("record_status", "rank", "best_known_rank_Q", "best_known_rank_Z", "coefficient_ring", "ring_record_status", "q_record_status", "code_parameters", "distance_status", "mean_wis", "benchmark_mode")
             print("   verifier: " + json.dumps({k: rep[k] for k in keys if k in rep}, ensure_ascii=False))
     for n in notes:
         print(f"! {n}")
